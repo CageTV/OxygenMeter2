@@ -35,7 +35,12 @@ struct detail
 	static float get_total_breath_time()
 	{
 		const auto gamesetting = RE::GameSettingCollection::GetSingleton();
-		return (50.0f * gamesetting->GetSetting("fActorSwimBreathMult")->GetFloat()) + gamesetting->GetSetting("fActorSwimBreathBase")->GetFloat();
+		const auto mult = gamesetting ? gamesetting->GetSetting("fActorSwimBreathMult") : nullptr;
+		const auto base = gamesetting ? gamesetting->GetSetting("fActorSwimBreathBase") : nullptr;
+		if (!mult || !base) {
+			return 0.0f;
+		}
+		return (50.0f * mult->GetFloat()) + base->GetFloat();
 	}
 
 	static float get_remaining_breath(RE::AIProcess* a_process)
@@ -47,8 +52,17 @@ struct detail
 	static std::optional<double> get_player_breath_pct()
 	{
 		const auto player = RE::PlayerCharacter::GetSingleton();
+		if (!player) {
+			return std::nullopt;
+		}
 
-		if (!player->IsPointSubmergedMoreThan(player->GetPosition(), player->GetParentCell(), 0.875f) || player->IsInvulnerable() || player->GetActorValue(RE::ActorValue::kWaterBreathing) > 0.0001f) {
+		// the parent cell is null while a save loads or the player changes cell; IsPointSubmergedMoreThan dereferences it (the crash reported on the Nexus bug tab)
+		const auto cell = player->GetParentCell();
+		if (!cell) {
+			return std::nullopt;
+		}
+
+		if (!player->IsPointSubmergedMoreThan(player->GetPosition(), cell, 0.875f) || player->IsInvulnerable() || player->GetActorValue(RE::ActorValue::kWaterBreathing) > 0.0001f) {
 			return std::nullopt;
 		}
 
