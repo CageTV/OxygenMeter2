@@ -56,7 +56,13 @@ struct detail
 		if (totalBreathTime <= 0.0f) {
 			return std::nullopt;
 		}
-		float remainingBreath = detail::get_remaining_breath(player->currentProcess);
+		float remainingBreath = detail::get_remaining_breath(
+#ifdef OXY_NG
+			player->GetActorRuntimeData().currentProcess
+#else
+			player->currentProcess
+#endif
+		);
 
 		return (remainingBreath / totalBreathTime) * 100.0;
 	}
@@ -67,7 +73,7 @@ void oxygenMenu::Register()
 	auto ui = RE::UI::GetSingleton();
 	if (ui) {
 		ui->Register(MENU_NAME, Creator);
-		REX::INFO("Menu Registered.");
+		OXY_INFO("Menu Registered.");
 	}
 }
 

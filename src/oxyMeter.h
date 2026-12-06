@@ -58,7 +58,7 @@ private:
 			std::vsnprintf(buf.data(), buf.size(), fmt.c_str(), args);
 			va_end(args);
 
-			REX::INFO("{}"sv, buf.data());
+			OXY_INFO("{}"sv, buf.data());
 		}
 	};
 };
