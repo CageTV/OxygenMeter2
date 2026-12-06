@@ -1,0 +1,40 @@
+Oxygen Meter 2 - making a skin
+==============================
+
+A skin is a folder in  Data/Interface/OxygenMeter2/Skins/<SkinName>/  that holds a file called skin.ini.
+Pick it in the game: SKSE Menu Framework -> Oxygen Meter 2 -> Settings -> Skin.
+(No SKSE Menu Framework? Put the folder name in OxygenMeter2.ini, section [Skin], key Skin.)
+
+1. A recolour (no tools needed)
+-------------------------------
+Copy the Frost folder, rename it, and edit skin.ini:
+
+  [Skin]
+  Name=My Skin
+  Author=you
+  BarColour=0x7FD0FF
+  FlashColour=0xFFFFFF
+
+Colours are 0xRRGGBB. The meter itself is the original mod's (Interface/oxygenMeter2.swf).
+
+2. A layout (position, size, rotation)
+--------------------------------------
+Add any of these to skin.ini:  X=  Y=  (percent of the screen, 50/96.3 is bottom centre)  Rotation=  ScaleX=  ScaleY=
+Players switch the skin's colours and layout on with "Use the skin's own colours and layout"; with it off, their own sliders win.
+See the Standing skin.
+
+3. Your own meter (needs Flash tooling)
+---------------------------------------
+Add  Swf=meter  to skin.ini and put meter.swf next to it. Start from the original Interface/oxygenMeter2.swf (open it with JPEXS Free
+Flash Decompiler) or from interface/oxygenMeter2.fla and interface/OsmosisMeter.as in the source (github.com/CageTV/OxygenMeter2).
+The plugin talks to the movie through a clip called  main  that must have these functions:
+
+  setLocation(x, y, rotation, xscale, yscale)   place the clip (x and y in movie pixels)
+  setBarAndFlashColor(barColour, flashColour)   0xRRGGBB numbers
+  setMeterPercent(percent)                      0-100, set at once
+  updateMeterPercent(percent)                   0-100, animated (used to refill)
+  doShow()  doHide()  doFadeOut()  doFlash()
+  MenuEnabled                                   a Boolean variable the plugin sets to true once it has applied the layout
+
+A swf that has all of these works as a skin. If your swf is missing or the skin.ini is broken the original meter is used.
+Skins are read when you pick them; a new swf is loaded right away.

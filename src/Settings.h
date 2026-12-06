@@ -1,6 +1,9 @@
 #pragma once
 #include <algorithm>
+#include <chrono>
+#include <string>
 
+// Oxygen Meter 2 settings. OxygenMeter2.ini keeps its original sections and keys, so settings from the original mod carry over; the [Skin] section is new.
 class Settings
 {
 public:
@@ -17,10 +20,10 @@ public:
 		a_ini.SetLongValue(a_section, a_key, static_cast<long>(a_value), a_comment, true);
 	}
 
+	static constexpr auto path = L"Data/SKSE/Plugins/OxygenMeter2.ini";
+
 	void Load()
 	{
-		constexpr auto path = L"Data/SKSE/Plugins/OxygenMeter2.ini";
-
 		CSimpleIniA ini;
 		ini.SetUnicode();
 
@@ -36,13 +39,59 @@ public:
 		ini::get_value(ini, widget_xscale, "Position", "Widget X scale", ";The X scale of the widget, default is 75.000000");
 		ini::get_value(ini, widget_yscale, "Position", "Widget Y scale", ";The Y scale of the widget, default is 75.000000");
 
-		if (widget_xpos > 100.0f || widget_xpos < 0.0f)
-			widget_xpos = 50.0f;
+		std::string skinValue = skin;
+		ini::get_value(ini, skinValue, "Skin", "Skin", ";Name of the skin folder under Data/Interface/OxygenMeter2/Skins, or Default for the meter of the original mod");
+		skin = skinValue;
+		ini::get_value(ini, useSkinLayout, "Skin", "Use the skin's colours and layout", ";When on, the colours and position the skin's skin.ini defines replace the values above");
 
-		if (widget_ypos > 100.0f || widget_ypos < 0.0f)
-			widget_ypos = 96.3f;
-
+		Clamp();
 		ini.SaveFile(path);
+	}
+
+	void Save() const
+	{
+		CSimpleIniA ini;
+		ini.SetUnicode();
+		ini.LoadFile(path);
+		ini.SetBoolValue("Settings", "Fade out when drowning", fadeWhenDrowning);
+		ini.SetDoubleValue("Settings", "Flash meter when air level below", flashWhenBelow);
+		ini.SetLongValue("Colour", "Widget Bar Colour", static_cast<long>(widget_colour), nullptr, true);
+		ini.SetLongValue("Colour", "Widget Flash Colour", static_cast<long>(widget_flashcolour), nullptr, true);
+		ini.SetDoubleValue("Position", "Widget X Position", widget_xpos);
+		ini.SetDoubleValue("Position", "Widget Y Position", widget_ypos);
+		ini.SetDoubleValue("Position", "Widget Rotation", widget_rotation);
+		ini.SetDoubleValue("Position", "Widget X scale", widget_xscale);
+		ini.SetDoubleValue("Position", "Widget Y scale", widget_yscale);
+		ini.SetValue("Skin", "Skin", skin.c_str());
+		ini.SetBoolValue("Skin", "Use the skin's colours and layout", useSkinLayout);
+		ini.SaveFile(path);
+	}
+
+	void Clamp()
+	{
+		widget_xpos = std::clamp(widget_xpos, 0.0f, 100.0f);
+		widget_ypos = std::clamp(widget_ypos, 0.0f, 100.0f);
+		widget_rotation = std::clamp(widget_rotation, -360.0f, 360.0f);
+		widget_xscale = std::clamp(widget_xscale, 5.0f, 500.0f);
+		widget_yscale = std::clamp(widget_yscale, 5.0f, 500.0f);
+		flashWhenBelow = std::clamp(flashWhenBelow, 0.0f, 100.0f);
+	}
+
+	// Something changed in the menu: the HUD re-applies layout, colours and skin, and the ini is written shortly after (not on every mouse-move frame).
+	void MarkChanged()
+	{
+		Clamp();
+		++version;
+		saveDue = std::chrono::steady_clock::now() + std::chrono::milliseconds(600);
+		savePending = true;
+	}
+
+	void FlushIfDue()
+	{
+		if (savePending && std::chrono::steady_clock::now() >= saveDue) {
+			savePending = false;
+			Save();
+		}
 	}
 
 	bool fadeWhenDrowning{ false };
@@ -54,6 +103,12 @@ public:
 	float widget_rotation{ 0.0f };
 	float widget_xscale{ 75.0f };
 	float widget_yscale{ 75.0f };
+	std::string skin{ "Default" };
+	bool useSkinLayout{ false };
+
+	std::uint32_t version{ 1 };  // bumped on every change
 
 private:
+	bool savePending{ false };
+	std::chrono::steady_clock::time_point saveDue{};
 };

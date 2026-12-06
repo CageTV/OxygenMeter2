@@ -2,6 +2,9 @@
 #include "SKSE/API.h"
 #include "oxyMeter.h"
 #include "Events.h"
+#ifdef OXY_NG
+#include "Menu.h"
+#endif
 
 const SKSE::MessagingInterface* g_messaging = nullptr;
 const SKSE::LoadInterface* g_LoadInterface = nullptr;
@@ -16,6 +19,9 @@ static void SKSEMessageHandler(SKSE::MessagingInterface::Message* message)
 		MenuOpenCloseEventHandler::Register();
 		OXY_INFO("Registering oxygen meter menu.");
 		oxygenMenu::Register();
+#ifdef OXY_NG
+		Menu::Register();
+#endif
 		break;
 	}
 }
@@ -81,7 +87,7 @@ static void InitializeLog()
 SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 {
 	InitializeLog();
-	OXY_INFO("Oxygen Meter 2 v1.0.11 (alandtse CommonLibSSE-NG)"sv);
+	OXY_INFO("Oxygen Meter 2 v1.1.0 (alandtse CommonLibSSE-NG)"sv);
 	SKSE::Init(a_skse);
 #else
 SKSE_PLUGIN_LOAD(const SKSE::LoadInterface* a_skse)

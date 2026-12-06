@@ -1,6 +1,8 @@
 #include "PCH.h"
 #include "RE/G/GFxValue.h"
 #include "RE/G/GPtr.h"
+#include "Skins.h"
+#include <optional>
 
 class oxygenMenu : public RE::IMenu
 {
@@ -31,12 +33,27 @@ public:
 	MenuVisibilityMode _menuVisibilityMode = MenuVisibilityMode::kVisible;
 	static inline bool want_visible{ false };
 
+	// The settings window shows the meter with a made-up fill while it is open, and the meter's frame on screen so it can be dragged.
+	static inline bool preview_active{ false };
+
+	struct Bounds
+	{
+		float xMin, yMin, xMax, yMax;  // in movie coordinates
+		float movieWidth, movieHeight;
+	};
+	static std::optional<Bounds> GetBounds();
+
 	static void SetMenuVisibilityMode(MenuVisibilityMode a_mode);
 	bool IsOpen() const;
 	void OnOpen();
 	void OnClose();
 
 private:
+	static inline std::string loaded_swf;                // swf the menu on screen was created with
+	static inline Skins::Skin active_skin;               // skin the settings currently name
+	static inline std::uint32_t applied_version{ 0 };    // settings version last pushed into the movie
+	static inline std::uint32_t skin_version{ 0 };       // settings version active_skin was resolved for
+	static inline bool reload_requested{ false };
 	static inline bool holding_breath{ false };
 	static inline bool drowning{ false };
 	bool _bIsOpen = false;

@@ -6,6 +6,13 @@
 #include "RE/Skyrim.h"
 #include "SKSE/SKSE.h"
 
+#include <algorithm>
+#include <chrono>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <vector>
+
 #ifdef OXY_NG
 // alandtse's CommonLibSSE-NG (Skyrim 1.6.1170 and 1.7.x): logging goes through SKSE::log (spdlog)
 #	include <spdlog/sinks/basic_file_sink.h>

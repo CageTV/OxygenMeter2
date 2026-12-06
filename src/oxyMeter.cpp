@@ -2,6 +2,10 @@
 #include <chrono>
 #include "oxyMeter.h"
 #include "Settings.h"
+#include "Skins.h"
+#ifdef OXY_NG
+#include "Menu.h"
+#endif
 
 oxygenMenu::oxygenMenu()
 {
@@ -18,7 +22,13 @@ oxygenMenu::oxygenMenu()
 		uiMovie->SetMouseCursorCount(0);  // disable input
 	}
 
-	scaleformManager->LoadMovieEx(this, MENU_PATH, [](RE::GFxMovieDef* a_def) -> void {
+	active_skin = Skins::Resolve(Settings::GetSingleton()->skin);
+	skin_version = Settings::GetSingleton()->version;
+	loaded_swf = active_skin.swf;
+	reload_requested = false;
+	applied_version = 0;  // push layout and colours into the new movie
+
+	scaleformManager->LoadMovieEx(this, loaded_swf, [](RE::GFxMovieDef* a_def) -> void {
 		a_def->SetState(RE::GFxState::StateType::kLog,
 			RE::make_gptr<Logger>().get());
 	});
@@ -116,30 +126,83 @@ void oxygenMenu::Hide()
 	}
 }
 
+namespace
+{
+	struct Effective
+	{
+		std::uint32_t barColour, flashColour;
+		float x, y, rotation, scaleX, scaleY;
+	};
+
+	// The values in the settings, or the skin's own when the player asked for them and the skin defines them.
+	Effective GetEffective(const Skins::Skin& a_skin)
+	{
+		const auto settings = Settings::GetSingleton();
+		Effective e{ settings->widget_colour, settings->widget_flashcolour, settings->widget_xpos, settings->widget_ypos,
+			settings->widget_rotation, settings->widget_xscale, settings->widget_yscale };
+		if (settings->useSkinLayout) {
+			if (a_skin.hasColours) {
+				e.barColour = a_skin.barColour;
+				e.flashColour = a_skin.flashColour;
+			}
+			if (a_skin.hasLayout) {
+				e.x = a_skin.x;
+				e.y = a_skin.y;
+				e.rotation = a_skin.rotation;
+				e.scaleX = a_skin.scaleX;
+				e.scaleY = a_skin.scaleY;
+			}
+		}
+		return e;
+	}
+
+	constexpr double kPreviewPercent = 65.0;
+}
+
 // pass the breath meter percents to the scaleform menu using invokes, and tell the menu when to show or hide itself (as in within the scaleform, not the IMenu kHide flag)
 void oxygenMenu::Update()
 {
-	RE::GPtr<RE::IMenu> oxygenMeter = RE::UI::GetSingleton()->GetMenu(oxygenMenu::MENU_NAME);
+	const auto settings = Settings::GetSingleton();
+	settings->FlushIfDue();
+
+	const auto ui = RE::UI::GetSingleton();
+	RE::GPtr<RE::IMenu> oxygenMeter = ui ? ui->GetMenu(oxygenMenu::MENU_NAME) : nullptr;
 	if (!oxygenMeter || !oxygenMeter->uiMovie)
 		return;
 
-	static bool fadeWhenDrowning{ Settings::GetSingleton()->fadeWhenDrowning };
-	static float flashWhenBelow{ Settings::GetSingleton()->flashWhenBelow };
-	auto fillPct = detail::get_player_breath_pct();
+	// A skin with a different swf: close the menu and open it again, the constructor loads the new one.
+	if (skin_version != settings->version) {
+		skin_version = settings->version;
+		active_skin = Skins::Resolve(settings->skin);
+		if (active_skin.swf != loaded_swf && !reload_requested) {
+			reload_requested = true;
+			OXY_INFO("Skin changed to {} ({}), reloading the menu"sv, active_skin.name, active_skin.swf);
+			Hide();
+			Show();
+			return;
+		}
+	}
+
+#ifdef OXY_NG
+	preview_active = Menu::PreviewActive();
+#endif
+
+	const bool fadeWhenDrowning{ settings->fadeWhenDrowning };
+	const float flashWhenBelow{ settings->flashWhenBelow };
+	auto fillPct = preview_active ? std::optional<double>(kPreviewPercent) : detail::get_player_breath_pct();
+
+	RE::GFxValue MenuEnabled;
+	oxygenMeter->uiMovie->GetVariable(&MenuEnabled, "main.MenuEnabled");
+	if (!MenuEnabled.GetBool() || applied_version != settings->version) {
+		ApplyLayout(oxygenMeter);
+		ApplyColour(oxygenMeter);
+		oxygenMeter->uiMovie->SetVariable("main.MenuEnabled", true);
+		applied_version = settings->version;
+	}
 
 	if (fillPct) {
-
-		RE::GFxValue MenuEnabled;
-		oxygenMeter->uiMovie->GetVariable(&MenuEnabled, "main.MenuEnabled");
-
-		if (!MenuEnabled.GetBool()) {
-			ApplyLayout(oxygenMeter);
-			ApplyColour(oxygenMeter);
-			oxygenMeter->uiMovie->SetVariable("main.MenuEnabled", true);
-		}
-
 		SetMenuVisibilityMode(MenuVisibilityMode::kVisible);
-		
+
 		const RE::GFxValue currentBreathAmount = *fillPct;
 
 		if (!holding_breath) {
@@ -176,7 +239,7 @@ void oxygenMenu::Update()
 			fading = true;
 		}
 
-		if (fading && ((std::chrono::steady_clock::now() - start) > 1s || !want_visible))
+		if (fading && ((std::chrono::steady_clock::now() - start) > 1s || !(want_visible || preview_active)))
 		{
 			SetMenuVisibilityMode(MenuVisibilityMode::kHidden);
 			fading = false;
@@ -192,12 +255,15 @@ void oxygenMenu::ApplyLayout(RE::GPtr<RE::IMenu> oxygenMeter)
 		return;
 
 	auto def = oxygenMeter->uiMovie->GetMovieDef();
+	if (!def)
+		return;
 
-	const RE::GFxValue widget_xpos = (Settings::GetSingleton()->widget_xpos / 100.0) * def->GetWidth();
-	const RE::GFxValue widget_ypos = (Settings::GetSingleton()->widget_ypos / 100.0) * def->GetHeight();
-	const RE::GFxValue widget_rotation = Settings::GetSingleton()->widget_rotation;
-	const RE::GFxValue widget_xscale = Settings::GetSingleton()->widget_xscale;
-	const RE::GFxValue widget_yscale = Settings::GetSingleton()->widget_yscale;
+	const auto e = GetEffective(active_skin);
+	const RE::GFxValue widget_xpos = (e.x / 100.0) * def->GetWidth();
+	const RE::GFxValue widget_ypos = (e.y / 100.0) * def->GetHeight();
+	const RE::GFxValue widget_rotation = e.rotation;
+	const RE::GFxValue widget_xscale = e.scaleX;
+	const RE::GFxValue widget_yscale = e.scaleY;
 	RE::GFxValue posArray[5]{ widget_xpos, widget_ypos, widget_rotation, widget_xscale, widget_yscale };
 	oxygenMeter->uiMovie->Invoke("main.setLocation", nullptr, posArray, 5);
 }
@@ -207,10 +273,39 @@ void oxygenMenu::ApplyColour(RE::GPtr<RE::IMenu> oxygenMeter)
 	if (!oxygenMeter || !oxygenMeter->uiMovie)
 		return;
 
-	const RE::GFxValue bar_colour = Settings::GetSingleton()->widget_colour;
-	const RE::GFxValue flash_colour = Settings::GetSingleton()->widget_flashcolour;
+	const auto e = GetEffective(active_skin);
+	const RE::GFxValue bar_colour = e.barColour;
+	const RE::GFxValue flash_colour = e.flashColour;
 	RE::GFxValue colourArray[2]{ bar_colour, flash_colour };
 	oxygenMeter->uiMovie->Invoke("main.setBarAndFlashColor", nullptr, colourArray, 2);
+}
+
+// The meter's frame in movie coordinates, for the drag handle in the settings window.
+std::optional<oxygenMenu::Bounds> oxygenMenu::GetBounds()
+{
+	const auto ui = RE::UI::GetSingleton();
+	RE::GPtr<RE::IMenu> menu = ui ? ui->GetMenu(oxygenMenu::MENU_NAME) : nullptr;
+	if (!menu || !menu->uiMovie)
+		return std::nullopt;
+
+	const auto def = menu->uiMovie->GetMovieDef();
+	if (!def)
+		return std::nullopt;
+
+	RE::GFxValue root;
+	RE::GFxValue result;
+	if (!menu->uiMovie->GetVariable(&root, "_root") || !menu->uiMovie->Invoke("main.getBounds", &result, &root, 1) || !result.IsObject())
+		return std::nullopt;
+
+	RE::GFxValue xMin, yMin, xMax, yMax;
+	if (!result.GetMember("xMin", &xMin) || !result.GetMember("yMin", &yMin) || !result.GetMember("xMax", &xMax) || !result.GetMember("yMax", &yMax))
+		return std::nullopt;
+
+	Bounds b{ static_cast<float>(xMin.GetNumber()), static_cast<float>(yMin.GetNumber()), static_cast<float>(xMax.GetNumber()),
+		static_cast<float>(yMax.GetNumber()), static_cast<float>(def->GetWidth()), static_cast<float>(def->GetHeight()) };
+	if (b.movieWidth <= 0.0f || b.movieHeight <= 0.0f)
+		return std::nullopt;
+	return b;
 }
 
 // Every time a new frame of the menu is rendered call the update function.
@@ -270,7 +365,7 @@ void oxygenMenu::SetMenuVisibilityMode(MenuVisibilityMode a_mode)
 				break;
 
 			case MenuVisibilityMode::kVisible:
-				if (menu->_menuVisibilityMode == MenuVisibilityMode::kHidden && want_visible) {
+				if (menu->_menuVisibilityMode == MenuVisibilityMode::kHidden && (want_visible || preview_active)) {
 					_view->SetVisible(true);
 					menu->_menuVisibilityMode = a_mode;
 				}
