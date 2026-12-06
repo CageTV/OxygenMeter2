@@ -51,7 +51,7 @@ namespace Menu
 			auto* s = Settings::GetSingleton();
 			bool changed = false;
 
-			TextWrapped("While this page is open the meter is shown at 65% so you can place it and judge a skin. Changes are saved to Data/SKSE/Plugins/OxygenMeter2.ini.");
+			TextWrapped("While this page is open the meter is shown at 65%% so you can place it and judge a skin. Changes are saved to Data/SKSE/Plugins/OxygenMeter2.ini.");
 
 			SeparatorText("Position");
 			Checkbox("Move the meter with the mouse (drag its frame on the screen)", &unlocked);
