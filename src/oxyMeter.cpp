@@ -62,7 +62,16 @@ struct detail
 			return std::nullopt;
 		}
 
-		if (!player->IsPointSubmergedMoreThan(player->GetPosition(), cell, 0.875f) || player->IsInvulnerable() || player->GetActorValue(RE::ActorValue::kWaterBreathing) > 0.0001f) {
+#ifdef OXY_NG
+		// MagicTarget / ActorValueOwner are secondary bases of Actor: calling through the plain pointer uses a fixed offset that is wrong on some runtimes
+		// (1.7.104 crashed in IsInvulnerable), the As...() accessors pick the offset of the running game
+		const bool invulnerable = player->AsMagicTarget()->IsInvulnerable();
+		const float waterBreathing = player->AsActorValueOwner()->GetActorValue(RE::ActorValue::kWaterBreathing);
+#else
+		const bool invulnerable = player->IsInvulnerable();
+		const float waterBreathing = player->GetActorValue(RE::ActorValue::kWaterBreathing);
+#endif
+		if (!player->IsPointSubmergedMoreThan(player->GetPosition(), cell, 0.875f) || invulnerable || waterBreathing > 0.0001f) {
 			return std::nullopt;
 		}
 

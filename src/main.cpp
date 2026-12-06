@@ -81,7 +81,7 @@ static void InitializeLog()
 SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 {
 	InitializeLog();
-	OXY_INFO("Oxygen Meter 2 v1.0.10 (alandtse CommonLibSSE-NG)"sv);
+	OXY_INFO("Oxygen Meter 2 v1.0.11 (alandtse CommonLibSSE-NG)"sv);
 	SKSE::Init(a_skse);
 #else
 SKSE_PLUGIN_LOAD(const SKSE::LoadInterface* a_skse)
