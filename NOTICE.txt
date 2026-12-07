@@ -7,7 +7,7 @@ repository; the tag matching this release is named in the release notes.
 Copyright (c) powerofthree and OsmosisWrench (original work, GPL-3.0-or-later, LICENSE.txt, kept unchanged) and
 CageTV, for the Skyrim 1.7.x changes, the settings window and the skin system.
 
-po3_OxygenMeter2.dll in this download is built with alandtse's CommonLibSSE-NG (https://github.com/alandtse/CommonLibSSE-NG),
+oxygenMeter2.dll in this download is built with alandtse's CommonLibSSE-NG (https://github.com/alandtse/CommonLibSSE-NG),
 which is licensed under the GNU General Public License v3.0 with a modding exception. The DLL also uses the client header
 SKSEMenuFramework.h of SKSE Menu Framework (https://github.com/QTR-Modding/SKSE-Menu-Framework-3, GPL-3.0). The DLL is therefore
 distributed under the terms of the GNU General Public License, version 3 or (at your option) any later version. The full,
